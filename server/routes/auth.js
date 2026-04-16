@@ -1,32 +1,62 @@
-const router = require("express").Router();
-const User = require("../models/User");
-const bcrypt = require("bcrypt");
+const express = require("express");
+const router = express.Router();
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
+// POST /auth/register
 router.post("/register", async (req, res) => {
-  const hashedPassword = await bcrypt.hash(req.body.password, 10);
+  try {
+    const { username, email, password } = req.body;
+    if (!username || !email || !password)
+      return res.status(400).json({ error: "All fields are required." });
 
-  const user = new User({
-    username: req.body.username,
-    email: req.body.email,
-    password: hashedPassword
-  });
+    const existingUser = await User.findOne({ $or: [{ email }, { username }] });
+    if (existingUser) {
+      if (existingUser.email === email)
+        return res.status(409).json({ error: "Email already in use." });
+      return res.status(409).json({ error: "Username already taken." });
+    }
 
-  await user.save();
-  res.json("User registered");
+    const user = new User({ username, email, password });
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user._id, username: user.username },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    res.status(201).json({ token, username: user.username });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error." });
+  }
 });
 
+// POST /auth/login
 router.post("/login", async (req, res) => {
-  const user = await User.findOne({ email: req.body.email });
+  try {
+    const { email, password } = req.body;
+    if (!email || !password)
+      return res.status(400).json({ error: "All fields are required." });
 
-  if (!user) return res.status(400).json("User not found");
+    const user = await User.findOne({ email });
+    if (!user) return res.status(401).json({ error: "Invalid credentials." });
 
-  const valid = await bcrypt.compare(req.body.password, user.password);
-  if (!valid) return res.status(400).json("Wrong password");
+    const match = await user.comparePassword(password);
+    if (!match) return res.status(401).json({ error: "Invalid credentials." });
 
-  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
+    const token = jwt.sign(
+      { id: user._id, username: user.username },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
 
-  res.json({ token, username: user.username });
+    res.json({ token, username: user.username });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error." });
+  }
 });
 
 module.exports = router;
