@@ -1,0 +1,28 @@
+# Node modules
+node_modules/
+
+# Env files (VERY IMPORTANT)
+.env
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build folders
+build/
+dist/
+
+# Python cache (you mentioned this)
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# Misc
+coverage/
